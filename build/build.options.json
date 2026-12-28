@@ -1,0 +1,9 @@
+{
+  "additionalFiles": "../../..,../../..,../..",
+  "compiler.optimization_flags": "-Os",
+  "customBuildProperties": "",
+  "fqbn": "esp32:esp32:esp32",
+  "hardwareFolders": "/home/abdo/.arduino15/packages/esp32/hardware/esp32/2.0.6,/home/abdo/.arduino15/packages/esp32/hardware/esp32/2.0.6",
+  "otherLibrariesFolders": "/home/abdo/Arduino/libraries",
+  "sketchLocation": "/home/abdo/Projects/SmartHome"
+}

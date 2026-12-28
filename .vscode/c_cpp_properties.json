@@ -1,0 +1,17 @@
+{
+  "configurations": [
+    {
+      "name": "WSL-ESP32",
+      "compilerPath": "/usr/bin/g++",
+      "intelliSenseMode": "linux-gcc-x64",
+      "cppStandard": "gnu++17",
+      "cStandard": "gnu11",
+      "compileCommands": "/home/abdo/Projects/SmartHome/.vscode/compile_commands.intellisense.json",
+      "includePath": [
+        "${workspaceFolder}"
+      ]
+    }
+  ],
+  "version": 4
+}
+
