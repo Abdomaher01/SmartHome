@@ -19,6 +19,28 @@ object TemperatureFormatter {
         TemperatureUnit.FAHRENHEIT -> (tempC * 9.0 / 5.0) + 32.0
     }
 
+    /** Inverse of [convert]: converts an absolute temperature already in [unit] back to Celsius. */
+    fun convertToCelsius(value: Double, unit: TemperatureUnit): Double = when (unit) {
+        TemperatureUnit.CELSIUS -> value
+        TemperatureUnit.FAHRENHEIT -> (value - 32.0) * 5.0 / 9.0
+    }
+
+    /**
+     * Converts a temperature *difference or offset* (hysteresis, calibration offset) between units.
+     * Unlike [convert], no freezing-point offset is added — a Δ°C and its Δ°F equivalent share the
+     * same zero, so only the 5/9 ratio applies.
+     */
+    fun convertDelta(deltaC: Double, unit: TemperatureUnit): Double = when (unit) {
+        TemperatureUnit.CELSIUS -> deltaC
+        TemperatureUnit.FAHRENHEIT -> deltaC * 9.0 / 5.0
+    }
+
+    /** Inverse of [convertDelta]. */
+    fun convertDeltaToCelsius(delta: Double, unit: TemperatureUnit): Double = when (unit) {
+        TemperatureUnit.CELSIUS -> delta
+        TemperatureUnit.FAHRENHEIT -> delta * 5.0 / 9.0
+    }
+
     /**
      * DHT11 has 1°C resolution. We round to whole degrees rather than fabricating fake decimals.
      */
