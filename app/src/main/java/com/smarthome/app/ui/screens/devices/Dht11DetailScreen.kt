@@ -40,8 +40,16 @@ fun Dht11DetailScreen(
     val onSurface = MaterialTheme.colorScheme.onSurface
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
 
-    var tempThreshold by remember(dht.highTempThresholdC) { mutableStateOf(dht.highTempThresholdC.toFloat()) }
+    // Local threshold state is kept in the user's display unit (°C or °F); it is converted back
+    // to °C only at the repository boundary, so the slider matches what the user sees.
+    var tempThreshold by remember(dht.highTempThresholdC, prefs.temperatureUnit) {
+        mutableStateOf(TemperatureFormatter.convert(dht.highTempThresholdC, prefs.temperatureUnit).toFloat())
+    }
+    val tempUnit = prefs.temperatureUnit
     var humThreshold by remember(dht.highHumidityThresholdPct) { mutableStateOf(dht.highHumidityThresholdPct.toFloat()) }
+    // Hysteresis is a temperature *delta* (1–6 °C). We keep it in °C regardless of the display
+    // unit — deltas and absolute temperatures use different conversions, and converting a small
+    // delta to °F only produces confusing numbers (e.g. 2 °C → 3.6 °F).
     var hysteresis by remember(dht.tempHysteresisC) { mutableStateOf(dht.tempHysteresisC.toFloat()) }
     var tempOffset by remember(dht.tempOffsetC) { mutableStateOf(dht.tempOffsetC.toFloat()) }
     var humOffset by remember(dht.humidityOffsetPct) { mutableStateOf(dht.humidityOffsetPct.toFloat()) }
@@ -103,7 +111,7 @@ fun Dht11DetailScreen(
                     unitSuffix = prefs.temperatureUnit.symbol,
                     accentColor = primary,
                     liveValue = if (dhtOk) dht.temperatureC?.let { TemperatureFormatter.convert(it, prefs.temperatureUnit) } else null,
-                    threshold = TemperatureFormatter.convert(tempThreshold.toDouble(), prefs.temperatureUnit),
+                    threshold = tempThreshold.toDouble(),
                     errorMessage = if (!dhtOk) "DHT11 reading unavailable — no simulated values substituted." else null
                 )
             }
@@ -135,19 +143,30 @@ fun Dht11DetailScreen(
                     }
                     Column {
                         Text(
-                            "High Temp Threshold: ${TemperatureFormatter.formatInteger(tempThreshold.toDouble(), prefs.temperatureUnit)}",
+                            // State is already in the display unit, so a plain integer format is correct here.
+                            "High Temp Threshold: ${tempThreshold.roundToInt()}${tempUnit.symbol}",
                             style = MaterialTheme.typography.labelLarge,
                             color = primary
                         )
-                        Slider(value = tempThreshold, onValueChange = { tempThreshold = it }, valueRange = 15f..50f)
+                        val tempRangeMin = TemperatureFormatter.convert(15.0, tempUnit).toFloat()
+                        val tempRangeMax = TemperatureFormatter.convert(50.0, tempUnit).toFloat()
+                        Slider(value = tempThreshold, onValueChange = { tempThreshold = it }, valueRange = tempRangeMin..tempRangeMax)
                     }
                     Column {
+                        val hysInDisplayUnit = TemperatureFormatter.convertDelta(hysteresis, tempUnit)
                         Text(
-                            "Temp Hysteresis: ${hysteresis.roundToInt()}°C (clears at ${(tempThreshold - hysteresis).roundToInt()}°C)",
+                            "Temp Hysteresis: ${hysInDisplayUnit.roundToInt()}${tempUnit.symbol} (clears at ${(tempThreshold - hysInDisplayUnit).roundToInt()}${tempUnit.symbol})",
                             style = MaterialTheme.typography.labelMedium,
                             color = onSurfaceVariant
                         )
-                        Slider(value = hysteresis, onValueChange = { hysteresis = it }, valueRange = 1f..6f, steps = 4)
+                        // Hysteresis is an absolute temperature difference; we keep it in °C on
+                        // the wire and just display it in the user's unit.
+                        Slider(
+                            value = hysteresis,
+                            onValueChange = { hysteresis = it },
+                            valueRange = 1f..6f,
+                            steps = 4
+                        )
                     }
                     Column {
                         Text("High Humidity Threshold: ${humThreshold.roundToInt()}%", style = MaterialTheme.typography.labelLarge, color = secondary)
@@ -158,7 +177,8 @@ fun Dht11DetailScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Text("Calibration Offsets", style = MaterialTheme.typography.titleMedium, color = onSurface)
                         Column {
-                            Text("Temp Offset: ${if (tempOffset >= 0) "+" else ""}${tempOffset.roundToInt()}°C", style = MaterialTheme.typography.labelMedium, color = onSurfaceVariant)
+                            val offsetInDisplayUnit = TemperatureFormatter.convertDelta(tempOffset, tempUnit)
+                            Text("Temp Offset: ${if (offsetInDisplayUnit >= 0) "+" else ""}${offsetInDisplayUnit.roundToInt()}${tempUnit.symbol}", style = MaterialTheme.typography.labelMedium, color = onSurfaceVariant)
                             Slider(value = tempOffset, onValueChange = { tempOffset = it }, valueRange = -5f..5f, steps = 9)
                         }
                         Column {
@@ -177,8 +197,10 @@ fun Dht11DetailScreen(
 
                     Button(
                         onClick = {
+                            // State above is in the display unit; convert to the wire unit (°C) at
+                            // the boundary so the ESP32 always receives Celsius.
                             onSaveDht11(
-                                tempThreshold.roundToInt().toDouble(),
+                                TemperatureFormatter.convertToCelsius(tempThreshold.toDouble(), tempUnit).roundToInt().toDouble(),
                                 humThreshold.roundToInt().toDouble(),
                                 hysteresis.roundToInt().toDouble(),
                                 tempOffset.roundToInt().toDouble(),

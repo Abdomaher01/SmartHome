@@ -27,6 +27,29 @@ class SmartRoomLogicTest {
     }
 
     @Test
+    fun `temperature unit conversion round trips through celsius`() {
+        for (celsius in listOf(-5.0, 0.0, 20.5, 32.0, 50.0)) {
+            val fahrenheit = TemperatureFormatter.convert(celsius, TemperatureUnit.FAHRENHEIT)
+            assertEquals(celsius, TemperatureFormatter.convertToCelsius(fahrenheit, TemperatureUnit.FAHRENHEIT), 1e-9)
+        }
+        // Identity for the unit we're already in.
+        assertEquals(25.0, TemperatureFormatter.convert(25.0, TemperatureUnit.CELSIUS), 1e-9)
+        assertEquals(25.0, TemperatureFormatter.convertToCelsius(25.0, TemperatureUnit.CELSIUS), 1e-9)
+        assertEquals(25.0, TemperatureFormatter.convert(25.0, TemperatureUnit.FAHRENHEIT).let { TemperatureFormatter.convertToCelsius(it, TemperatureUnit.FAHRENHEIT) }, 1e-9)
+    }
+
+    @Test
+    fun `temperature delta conversion scales by 9/5 without the freezing point offset`() {
+        // A 1°C step is a 1.8°F step — no +32 involved (0°C delta == 0°F delta).
+        assertEquals(0.0, TemperatureFormatter.convertDelta(0.0, TemperatureUnit.FAHRENHEIT), 1e-9)
+        assertEquals(15.0, TemperatureFormatter.convertDelta(15.0, TemperatureUnit.CELSIUS), 1e-9)
+        assertEquals(10.8, TemperatureFormatter.convertDelta(6.0, TemperatureUnit.FAHRENHEIT), 1e-9)
+        assertEquals(6.0, TemperatureFormatter.convertDeltaToCelsius(10.8, TemperatureUnit.FAHRENHEIT), 1e-9)
+        // Round trip for a negative calibration offset.
+        assertEquals(-5.0, TemperatureFormatter.convertDeltaToCelsius(TemperatureFormatter.convertDelta(-5.0, TemperatureUnit.FAHRENHEIT), TemperatureUnit.FAHRENHEIT), 1e-9)
+    }
+
+    @Test
     fun `host validator accepts IPv4 and mdns hostnames and strips schemes`() {
         assertEquals("192.168.1.50", InputValidators.normalizeHost("http://192.168.1.50:80/api"))
         assertNull(InputValidators.validateHost("192.168.1.50"))
